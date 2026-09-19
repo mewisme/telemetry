@@ -15,7 +15,8 @@
   "keywords": ["cloudflare", "workers", "telemetry", "analytics-engine"],
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "worker:login": "wrangler login",
+    "worker:deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/index.test.ts"
   },

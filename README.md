@@ -60,8 +60,8 @@ pnpm dev
 Authenticate Wrangler, then deploy:
 
 ```bash
-pnpm wrangler login
-pnpm deploy
+pnpm worker:login
+pnpm worker:deploy
 ```
 
 The Worker writes to the `telemetry_events` Analytics Engine dataset through the `TELEMETRY` binding.
