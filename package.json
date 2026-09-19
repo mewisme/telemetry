@@ -1,0 +1,40 @@
+{
+  "name": "telemetry",
+  "version": "0.1.0",
+  "description": "Shared multi-product telemetry ingestion service on Cloudflare Workers",
+  "author": "Mew <mauminh.nguyen@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/mewisme/telemetry#readme",
+  "bugs": {
+    "url": "https://github.com/mewisme/telemetry/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mewisme/telemetry.git"
+  },
+  "keywords": ["cloudflare", "workers", "telemetry", "analytics-engine"],
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/index.test.ts"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.4.2",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.4.2",
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260918.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.134.0"
+  }
+}
