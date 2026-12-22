@@ -94,10 +94,12 @@ Client configuration sends the service token headers `CF-Access-Client-Id` and `
 
 The project is configured in [`cloudflare.config.ts`](cloudflare.config.ts) and uses the [`cf` CLI](https://developers.cloudflare.com/cf/), which builds with the Wrangler bundler.
 
-Set `WORKER_DOMAIN` in your shell before any `cf` command (`dev`, `build`, `deploy`, and the KV and D1 commands). It is the custom domain of the Worker and the only hostname `/mcp` accepts; local work accepts any value, such as `localhost`. The configuration fails without it, so a deploy cannot drop the domain.
+Every `cf` command (`dev`, `build`, `deploy`, and the KV and D1 commands) needs `WORKER_DOMAIN`. It is the custom domain of the Worker and the only hostname `/mcp` accepts; local work accepts any value, such as `localhost`. The configuration fails without it, so a deploy cannot drop the domain.
+
+Copy [`.env.example`](.env.example) to `.env` (gitignored) and fill it in. A variable already set in your shell takes precedence over the file.
 
 ```bash
-export WORKER_DOMAIN=<your-domain>   # PowerShell: $env:WORKER_DOMAIN = "<your-domain>"
+cp .env.example .env
 ```
 
 ```bash

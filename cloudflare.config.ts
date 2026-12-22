@@ -1,5 +1,13 @@
 import { bindings, defineConfig } from "cf/config";
 
+// Deploy-time variables may live in the gitignored .env beside this file; the shell wins.
+try {
+  process.loadEnvFile(new URL(".env", import.meta.url));
+} catch (error) {
+  // No .env file: the variables come from the shell.
+  if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+}
+
 // The custom domain stays out of the repository. Failing here keeps a deploy from silently dropping it.
 const domain = process.env.WORKER_DOMAIN;
 if (!domain) throw new Error("Set WORKER_DOMAIN to the hostname that serves this Worker (any value, such as localhost, for local work).");
