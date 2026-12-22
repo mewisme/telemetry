@@ -87,6 +87,9 @@ function writeEvent(dataset: AnalyticsEngineDataset, product: string, event: Tel
 }
 
 export async function ingest(request: Request, env: Env, product: string): Promise<Response> {
+  // The IP only keys the counter; it is never stored or logged.
+  const { success } = await env.INGEST_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+  if (!success) return json({ error: "rate_limited" }, 429);
   if (!PRODUCT_PATTERN.test(product)) return json({ error: "invalid_product" }, 400);
   const manifest = await loadManifest(env.PRODUCTS);
   if (!manifest) return json({ error: "manifest_unavailable" }, 503);

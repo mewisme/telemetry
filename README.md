@@ -47,6 +47,7 @@ Required fields are `name` and `anonymous_id`. Optional fields are `version`, `o
 | 404 | `unknown_product` | Product is not enabled in the manifest |
 | 413 | `payload_too_large` | |
 | 415 | `unsupported_media_type` | |
+| 429 | `rate_limited` | More than 100 requests in 60 s from one IP; not counted as a rejected batch |
 | 503 | `manifest_unavailable` | No valid manifest has been read yet |
 
 Rejected batches of enabled products are counted as `ingest.rejected` events with the reason in `error_code`.
@@ -59,6 +60,7 @@ Rejected batches of enabled products are counted as `ingest.rejected` events wit
 - Event names: lowercase letters, numbers, dots, underscores, and hyphens; `ingest.rejected` is reserved
 - Telemetry strings: 128 characters maximum (`os_version` and `runtime_version` 64, `report_id` 32)
 - `anonymous_id`: 96 bytes maximum
+- Rate: about 100 requests per 60 s per IP, counted per Cloudflare location
 
 ## Product manifest
 
@@ -137,7 +139,7 @@ pnpm exec cf workers deployments create --worker telemetry --strategy percentage
 
 Usage events carry a random install ID and are sent only if you opt in. Our storage provider, Cloudflare Analytics Engine, keeps events for 3 months and then deletes them; we cannot delete them sooner. Records of fixed issues contain no install ID and are kept.
 
-The service stores only fields explicitly supplied in accepted event payloads. It does not store request IP addresses or Cloudflare request metadata, and Worker logs are disabled. Cloudflare's network still processes requests, including IP addresses, to deliver them.
+The service stores only fields explicitly supplied in accepted event payloads. It does not store request IP addresses or Cloudflare request metadata, and Worker logs are disabled. The IP address is used only as the key of the rate limit counter. Cloudflare's network still processes requests, including IP addresses, to deliver them.
 
 Clients should not send command arguments, stdout/stderr, file paths, workspace names, prompts, tool arguments, environment variables, usernames, project contents, or other user content.
 

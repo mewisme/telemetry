@@ -20,7 +20,7 @@ function database() {
   return { prepare: (sql: string) => statement(sql, []) };
 }
 
-export function fakeEnv(options: { manifest?: () => string | null; analytics?: (sql: Sql) => Record<string, unknown>[] } = {}) {
+export function fakeEnv(options: { manifest?: () => string | null; analytics?: (sql: Sql) => Record<string, unknown>[]; rateLimit?: (key: string) => boolean } = {}) {
   const points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
   const queries: Sql[] = [];
   const env = {
@@ -33,6 +33,7 @@ export function fakeEnv(options: { manifest?: () => string | null; analytics?: (
       }
     },
     DB: database(),
+    INGEST_LIMITER: { limit: async ({ key }: { key: string }) => ({ success: options.rateLimit?.(key) ?? true }) },
     POLICY_AUD: AUD,
     ACCESS_TOKEN_NAME: "mcp-agent"
   } as unknown as Env;

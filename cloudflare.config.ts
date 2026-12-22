@@ -22,6 +22,8 @@ export default defineConfig({
       ANALYTICS_SQL: bindings.analyticsSql({}),
       PRODUCTS: bindings.kv({ id: "<PRODUCT_MANIFEST_KV_ID>" }),
       DB: bindings.d1({ name: "telemetry", id: "<TELEMETRY_D1_ID>" }),
+      // Per client IP on ingest; far above what one CodeMCP or Mewsenger install sends.
+      INGEST_LIMITER: bindings.rateLimit({ namespace: "1001", simple: { limit: 100, period: 60 } }),
       POLICY_AUD: bindings.text(""),
       ACCESS_TOKEN_NAME: bindings.text("mcp-agent")
     }

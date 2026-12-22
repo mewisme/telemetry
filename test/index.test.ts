@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import worker from "../src/index.ts";
 import { loadManifest } from "../src/manifest.ts";
 import { fakeEnv, manifestText, post, request } from "./helpers.ts";
 
@@ -81,6 +82,20 @@ test("answers unknown or disabled products before reading the body, without coun
     assert.equal(response.status, 404, product);
     assert.deepEqual(await response.json(), { error: "unknown_product" });
   }
+  assert.equal(points.length, 0);
+});
+
+test("rate limits per client IP before reading the body, without recording anything", async () => {
+  const keys: string[] = [];
+  const { env, points } = fakeEnv({ rateLimit: key => (keys.push(key), false) });
+  const incoming = new Request("https://telemetry.example.com/v1/products/codemcp/events", {
+    method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" }, body: JSON.stringify(batch(codemcpEvent))
+  });
+  const response = await worker.fetch(incoming, env, {} as never);
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), { error: "rate_limited" });
+  assert.equal(incoming.bodyUsed, false);
+  assert.deepEqual(keys, ["203.0.113.7"]);
   assert.equal(points.length, 0);
 });
 
