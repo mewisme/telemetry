@@ -3,10 +3,29 @@
   "name": "telemetry",
   "main": "src/index.ts",
   "compatibility_date": "2026-09-19",
+  // node:async_hooks, used by the MCP handler.
+  "compatibility_flags": ["nodejs_als"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "telemetry.example.com", "custom_domain": true }],
+  // Invocation logs would keep request headers, including client IPs.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false }
+  },
   "analytics_engine_datasets": [
     { "binding": "TELEMETRY", "dataset": "telemetry_events" }
   ],
-  "observability": {
-    "enabled": true
+  "analytics": { "binding": "ANALYTICS_SQL" },
+  // Replace the <...> ids after creating the resources (README, "First deploy").
+  "kv_namespaces": [
+    { "binding": "PRODUCTS", "id": "<PRODUCT_MANIFEST_KV_ID>" }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "telemetry", "database_id": "<TELEMETRY_D1_ID>" }
+  ],
+  "vars": {
+    "POLICY_AUD": "",
+    "ACCESS_TOKEN_NAME": "mcp-agent"
   }
 }

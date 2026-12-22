@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "products": {
+    "mewsenger": {
+      "telemetry": { "enabled": true },
+      "diagnostics": { "enabled": true }
+    },
+    "codemcp": {
+      "telemetry": { "enabled": true }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "telemetry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared multi-product telemetry ingestion service on Cloudflare Workers",
   "author": "Mew <mauminh.nguyen@gmail.com>",
   "license": "MIT",
@@ -17,8 +17,10 @@
     "dev": "wrangler dev",
     "worker:login": "wrangler login",
     "worker:deploy": "wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "manifest:push": "node --test test/manifest.test.ts && wrangler kv key put products --binding PRODUCTS --path products.json --remote",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/index.test.ts"
+    "test": "node --test \"test/*.test.ts\""
   },
   "private": true,
   "engines": {
@@ -33,9 +35,14 @@
   },
   "packageManager": "pnpm@12.4.2",
   "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1",
+    "agents": "^0.37.1",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260918.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "typescript": "^7.0.2",
-    "wrangler": "^4.134.0"
+    "wrangler": "^4.176.0"
   }
 }
