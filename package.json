@@ -14,11 +14,12 @@
   },
   "keywords": ["cloudflare", "workers", "telemetry", "analytics-engine"],
   "scripts": {
-    "dev": "wrangler dev",
-    "worker:login": "wrangler login",
-    "worker:deploy": "wrangler deploy",
-    "db:migrate": "wrangler d1 migrations apply DB --remote",
-    "manifest:push": "node --test test/manifest.test.ts && wrangler kv key put products --binding PRODUCTS --path products.json --remote",
+    "dev": "cf dev",
+    "worker:login": "cf auth login",
+    "build": "cf build",
+    "worker:deploy": "cf deploy --no-provision",
+    "db:migrate": "cf d1 migrations apply --dir migrations",
+    "manifest:push": "node --test test/manifest.test.ts && cf kv keys put products --file products.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\""
   },
@@ -42,6 +43,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "cf": "^1.2.0",
     "typescript": "^7.0.2",
     "wrangler": "^4.176.0"
   }

@@ -65,7 +65,7 @@ Rejected batches of enabled products are counted as `ingest.rejected` events wit
 [`products.json`](products.json) is the product allowlist shared with the diagnostics service. It is stored under the key `products` in the `product-manifest` KV namespace. Edit the file, then:
 
 ```bash
-pnpm manifest:push
+pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>
 ```
 
 The push runs the validation test first. Workers pick the change up within about two minutes and keep the last valid copy if a later read fails. The allowlist is not authentication.
@@ -90,28 +90,48 @@ Client configuration sends the service token headers `CF-Access-Client-Id` and `
 
 ## Development
 
+The project is configured in [`cloudflare.config.ts`](cloudflare.config.ts) and uses the [`cf` CLI](https://developers.cloudflare.com/cf/), which builds with the Wrangler bundler.
+
 ```bash
 pnpm install
 pnpm typecheck
 pnpm test
+pnpm build
 pnpm dev
+```
+
+`pnpm dev` runs `cf dev`. The Analytics SQL binding has no local simulation, so it connects to your account and needs a signed-in session. Pass server options after `--`, for example `pnpm dev -- --port 8788`.
+
+Seed the local manifest and database with the ids from `cloudflare.config.ts`. The D1 command only accepts a real database id:
+
+```bash
+pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID> --local
+pnpm db:migrate <TELEMETRY_D1_ID> --local
 ```
 
 ## Deploy
 
 ```bash
 pnpm worker:login
-pnpm db:migrate
+pnpm db:migrate <TELEMETRY_D1_ID>
 pnpm worker:deploy
 ```
 
 ### First deploy
 
-1. `pnpm exec wrangler kv namespace create product-manifest`, then put the printed id in `wrangler.jsonc` as the `PRODUCTS` `id`.
-2. `pnpm exec wrangler d1 create telemetry`, then put the printed id in `wrangler.jsonc` as `database_id`.
-3. `pnpm manifest:push`
-4. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `telemetry.example.com/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `wrangler.jsonc` as `POLICY_AUD`. A different token name goes in `ACCESS_TOKEN_NAME`.
-5. `pnpm db:migrate` and `pnpm worker:deploy`
+1. `pnpm worker:login`
+2. `pnpm exec cf kv namespaces create --title product-manifest`, then put the returned id in `cloudflare.config.ts` as the `PRODUCTS` id.
+3. `pnpm exec cf d1 create --name telemetry`, then put the returned id in `cloudflare.config.ts` as the `DB` id.
+4. `pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>`. Do this before deploying: without a manifest every ingest request is answered with 503.
+5. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `telemetry.example.com/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `cloudflare.config.ts` as `POLICY_AUD`. A different token name goes in `ACCESS_TOKEN_NAME`.
+6. `pnpm db:migrate <TELEMETRY_D1_ID>`, then `pnpm worker:deploy`
+
+### Roll back
+
+```bash
+pnpm exec cf workers versions list --worker telemetry
+pnpm exec cf workers deployments create --worker telemetry --strategy percentage --versions '[{"version_id":"<VERSION_ID>","percentage":100}]'
+```
 
 ## Privacy
 
