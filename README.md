@@ -1,6 +1,6 @@
 # Telemetry
 
-Shared multi-product telemetry ingestion service running on Cloudflare Workers and Workers Analytics Engine, served at `https://telemetry.example.com`.
+Shared multi-product telemetry ingestion service running on Cloudflare Workers and Workers Analytics Engine, served at `https://<your-domain>`.
 
 ## API
 
@@ -74,7 +74,7 @@ The push runs the validation test first. Workers pick the change up within about
 
 ## MCP
 
-`POST /mcp` serves a stateless MCP server behind a Cloudflare Access application on `telemetry.example.com/mcp` with a Service Auth policy. The Worker also requires Access to have authenticated the request for that application.
+`POST /mcp` serves a stateless MCP server behind a Cloudflare Access application on `<your-domain>/mcp` with a Service Auth policy. The Worker also requires Access to have authenticated the request for that application.
 
 | Tool | Purpose |
 | --- | --- |
@@ -93,6 +93,12 @@ Client configuration sends the service token headers `CF-Access-Client-Id` and `
 ## Development
 
 The project is configured in [`cloudflare.config.ts`](cloudflare.config.ts) and uses the [`cf` CLI](https://developers.cloudflare.com/cf/), which builds with the Wrangler bundler.
+
+Set `WORKER_DOMAIN` in your shell before any `cf` command (`dev`, `build`, `deploy`, and the KV and D1 commands). It is the custom domain of the Worker and the only hostname `/mcp` accepts; local work accepts any value, such as `localhost`. The configuration fails without it, so a deploy cannot drop the domain.
+
+```bash
+export WORKER_DOMAIN=<your-domain>   # PowerShell: $env:WORKER_DOMAIN = "<your-domain>"
+```
 
 ```bash
 pnpm install
@@ -125,7 +131,7 @@ pnpm worker:deploy
 2. `pnpm exec cf kv namespaces create --title product-manifest`, then put the returned id in `cloudflare.config.ts` as the `PRODUCTS` id.
 3. `pnpm exec cf d1 create --name telemetry`, then put the returned id in `cloudflare.config.ts` as the `DB` id.
 4. `pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>`. Do this before deploying: without a manifest every ingest request is answered with 503.
-5. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `telemetry.example.com/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `cloudflare.config.ts` as `POLICY_AUD`. A different token name goes in `ACCESS_TOKEN_NAME`.
+5. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `<your-domain>/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `cloudflare.config.ts` as `POLICY_AUD`. A different token name goes in `ACCESS_TOKEN_NAME`.
 6. `pnpm db:migrate <TELEMETRY_D1_ID>`, then `pnpm worker:deploy`
 
 ### Roll back

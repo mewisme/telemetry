@@ -1,5 +1,9 @@
 import { bindings, defineConfig } from "cf/config";
 
+// The custom domain stays out of the repository. Failing here keeps a deploy from silently dropping it.
+const domain = process.env.WORKER_DOMAIN;
+if (!domain) throw new Error("Set WORKER_DOMAIN to the hostname that serves this Worker (any value, such as localhost, for local work).");
+
 export default defineConfig({
   worker: {
     name: "telemetry",
@@ -10,7 +14,7 @@ export default defineConfig({
     // Only the custom domain serves this Worker.
     workersDev: false,
     previewUrls: false,
-    domains: ["telemetry.example.com"],
+    domains: [domain],
     // Invocation logs would keep request headers, including client IPs.
     observability: {
       enabled: false,
@@ -24,6 +28,7 @@ export default defineConfig({
       DB: bindings.d1({ name: "telemetry", id: "<TELEMETRY_D1_ID>" }),
       // Per client IP on ingest; far above what one CodeMCP or Mewsenger install sends.
       INGEST_LIMITER: bindings.rateLimit({ namespace: "1001", simple: { limit: 100, period: 60 } }),
+      MCP_HOSTNAME: bindings.text(domain),
       POLICY_AUD: bindings.text(""),
       ACCESS_TOKEN_NAME: bindings.text("mcp-agent")
     }

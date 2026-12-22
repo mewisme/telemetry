@@ -34,6 +34,7 @@ export function fakeEnv(options: { manifest?: () => string | null; analytics?: (
     },
     DB: database(),
     INGEST_LIMITER: { limit: async ({ key }: { key: string }) => ({ success: options.rateLimit?.(key) ?? true }) },
+    MCP_HOSTNAME: "telemetry.example.com",
     POLICY_AUD: AUD,
     ACCESS_TOKEN_NAME: "mcp-agent"
   } as unknown as Env;

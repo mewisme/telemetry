@@ -6,8 +6,6 @@ import { annotate, listAnnotations, STATUSES } from "./annotations.ts";
 import { PRODUCT_PATTERN } from "./manifest.ts";
 import { ToolError, UNTRUSTED_NOTICE } from "./output.ts";
 
-export const MCP_HOSTNAME = "telemetry.example.com";
-
 const product = z.string().regex(PRODUCT_PATTERN);
 const limit = z.number().int().min(1).max(200).optional();
 const cursor = z.string().max(500).optional();
@@ -90,8 +88,8 @@ function createServer(env: Env) {
 
 export function serveMcp(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   return createMcpHandler(() => createServer(env), {
-    allowedHostnames: [MCP_HOSTNAME],
-    allowedOriginHostnames: [MCP_HOSTNAME],
+    allowedHostnames: [env.MCP_HOSTNAME],
+    allowedOriginHostnames: [env.MCP_HOSTNAME],
     corsOptions: false
   })(request, env, ctx);
 }
