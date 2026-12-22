@@ -110,7 +110,8 @@ function whereClause(range: { since: string; until: string }, product: string | 
       return bind(item);
     });
     if (op === "in") clauses.push(`${column} IN (${bound.join(", ")})`);
-    else if (op === "prefix") clauses.push(`startsWith(${column}, ${bound[0]})`);
+    // startsWith returns UInt8, which the planner does not combine with boolean conditions.
+    else if (op === "prefix") clauses.push(`startsWith(${column}, ${bound[0]}) = 1`);
     else clauses.push(`${column} ${op === "eq" ? "=" : "!="} ${bound[0]}`);
   }
   if (failingOnly) clauses.push("double3 = 0");
@@ -136,15 +137,16 @@ export async function query(env: Env, input: QueryInput, now = Date.now()) {
 
   const columns = [
     ...(input.bucket ? [`${input.bucket === "day" ? "toStartOfDay" : "toStartOfWeek"}(timestamp) AS bucket`] : []),
-    ...groups.map((field, i) => `${FIELDS[field]} AS g${i}`),
+    // Grouped columns keep their names: ORDER BY on an aliased one fails in the planner.
+    ...groups.map(field => FIELDS[field]),
     ...metrics.map(metric => `${METRICS[metric]} AS ${metric}`)
   ];
-  const grouping = [...(input.bucket ? ["bucket"] : []), ...groups.map((_, i) => `g${i}`)];
+  const grouping = [...(input.bucket ? ["bucket"] : []), ...groups.map(field => FIELDS[field])];
   const { by, direction } = input.order_by ?? (input.bucket ? { by: "bucket" as const, direction: "asc" as const } : { by: metrics[0], direction: "desc" as const });
   let order: string;
   if (by === "bucket" && input.bucket) order = "bucket";
   else if (metrics.includes(by as Metric)) order = by;
-  else if (groups.includes(by as Field)) order = `g${groups.indexOf(by as Field)}`;
+  else if (groups.includes(by as Field)) order = FIELDS[by as Field];
   else throw new ToolError("order_by must name a selected metric, group_by field or bucket");
 
   const data = await run(env,
@@ -152,7 +154,7 @@ export async function query(env: Env, input: QueryInput, now = Date.now()) {
     params);
   const rows = capRows(data.slice(0, limit).map(row => Object.fromEntries([
     ...(input.bucket ? [["bucket", row.bucket]] : []),
-    ...groups.map((field, i) => [field, outputValue(field, row[`g${i}`])]),
+    ...groups.map(field => [field, outputValue(field, row[FIELDS[field]])]),
     // Counts may arrive as strings (64-bit integers); timestamps stay text.
     ...metrics.map(metric => [metric, metric === "first_seen" || metric === "last_seen" || row[metric] === null ? row[metric] : Number(row[metric])])
   ])));
@@ -236,7 +238,7 @@ export async function describe(env: Env, input: { product?: string }, now = Date
   const manifest = await loadManifest(env.PRODUCTS);
   const range = window({ since: rfc3339(now - RETENTION_DAYS * 86_400_000) }, undefined, now);
   const { where, params } = whereClause(range, input.product, []);
-  const seen = await run(env, `SELECT blob1 AS product, blob2 AS name, COUNT() AS count, APPROX_MIN(timestamp) AS first_seen, APPROX_MAX(timestamp) AS last_seen FROM ${DATASET} WHERE ${where} GROUP BY product, name ORDER BY product ASC LIMIT 500`, params);
+  const seen = await run(env, `SELECT blob1 AS g0, blob2 AS g1, COUNT() AS count, APPROX_MIN(timestamp) AS first_seen, APPROX_MAX(timestamp) AS last_seen FROM ${DATASET} WHERE ${where} GROUP BY g0, g1 ORDER BY count DESC LIMIT 500`, params);
   return {
     products: manifest ? Object.keys(manifest.products).filter(product => telemetryEnabled(manifest, product)) : null,
     fields: FIELD_NAMES,
@@ -250,6 +252,6 @@ export async function describe(env: Env, input: { product?: string }, now = Date
       `Rejected batches are counted as name=${REJECTED_EVENT} with error_code=reason; filter by that name to see them.`,
       "timestamp is ingest time; occurred_at is the client's clock when it sent one."
     ],
-    events: sanitize(seen.map(row => ({ ...row, count: Number(row.count) })))
+    events: sanitize(seen.map(({ g0, g1, count, ...times }) => ({ product: g0, name: g1, count: Number(count), ...times })))
   };
 }

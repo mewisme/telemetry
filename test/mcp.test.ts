@@ -41,7 +41,7 @@ test("binds every caller value as a parameter and clamps since to 90 days", asyn
   const [{ query, params }] = queries;
   assert.ok(!query.includes(hostile));
   assert.equal(Object.values(params).filter(value => value === hostile).length, 2);
-  assert.match(query, /blob9 IN \(\$p1\) AND startsWith\(blob8, \$p2\) AND double3 = \$p3 AND blob2 != 'ingest.rejected'/);
+  assert.match(query, /blob9 IN \(\$p1\) AND startsWith\(blob8, \$p2\) = 1 AND double3 = \$p3 AND blob2 != 'ingest.rejected'/);
   assert.ok(Date.now() - Date.parse(params.since as string) < 90 * 86_400_000 + 60_000);
 });
 
