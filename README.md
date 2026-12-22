@@ -70,7 +70,7 @@ Rejected batches of enabled products are counted as `ingest.rejected` events wit
 pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>
 ```
 
-The push runs the validation test first. Workers pick the change up within about two minutes and keep the last valid copy if a later read fails. The allowlist is not authentication.
+`<PRODUCT_MANIFEST_KV_ID>` is the value in your `.env`. The push runs the validation test first. Workers pick the change up within about two minutes and keep the last valid copy if a later read fails. The allowlist is not authentication.
 
 ## MCP
 
@@ -94,13 +94,22 @@ Client configuration sends the service token headers `CF-Access-Client-Id` and `
 
 The project is configured in [`cloudflare.config.ts`](cloudflare.config.ts) and uses the [`cf` CLI](https://developers.cloudflare.com/cf/), which builds with the Wrangler bundler.
 
-Every `cf` command (`dev`, `build`, `deploy`, and the KV and D1 commands) needs `WORKER_DOMAIN`. It is the custom domain of the Worker and the only hostname `/mcp` accepts; local work accepts any value, such as `localhost`. The configuration fails without it, so a deploy cannot drop the domain.
+Values that identify your account or deployment are not committed. Building and deploying need all of them and fail naming the first one missing:
+
+| Variable | Value |
+| --- | --- |
+| `WORKER_DOMAIN` | Custom domain of the Worker, and the only hostname `/mcp` accepts |
+| `PRODUCT_MANIFEST_KV_ID` | Id of the `product-manifest` KV namespace |
+| `D1_DATABASE_ID` | Id of the `telemetry` D1 database |
+| `ACCESS_POLICY_AUD` | AUD tag of the Access application on `<your-domain>/mcp` |
 
 Copy [`.env.example`](.env.example) to `.env` (gitignored) and fill it in. A variable already set in your shell takes precedence over the file.
 
 ```bash
 cp .env.example .env
 ```
+
+Local development needs none of them: `--mode development` uses fixed fake values from `cloudflare.config.ts`, and a deploy in that mode cannot succeed.
 
 ```bash
 pnpm install
@@ -110,31 +119,31 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm dev` runs `cf dev`. The Analytics SQL binding has no local simulation, so it connects to your account and needs a signed-in session. Pass server options after `--`, for example `pnpm dev -- --port 8788`.
+`pnpm dev` runs `cf dev --mode development`. The Analytics SQL binding has no local simulation, so it connects to your account and needs a signed-in session. Pass server options after `--`, for example `pnpm dev -- --port 8788`.
 
-Seed the local manifest and database with the ids from `cloudflare.config.ts`. The D1 command only accepts a real database id:
+Seed the local manifest and database with the fake development ids:
 
 ```bash
-pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID> --local
-pnpm db:migrate <TELEMETRY_D1_ID> --local
+pnpm manifest:push --namespace-id 00000000000000000000000000000000 --local --mode development
+pnpm db:migrate 00000000-0000-4000-8000-000000000000 --local --mode development
 ```
 
 ## Deploy
 
 ```bash
 pnpm worker:login
-pnpm db:migrate <TELEMETRY_D1_ID>
+pnpm db:migrate <D1_DATABASE_ID>
 pnpm worker:deploy
 ```
 
 ### First deploy
 
 1. `pnpm worker:login`
-2. `pnpm exec cf kv namespaces create --title product-manifest`, then put the returned id in `cloudflare.config.ts` as the `PRODUCTS` id.
-3. `pnpm exec cf d1 create --name telemetry`, then put the returned id in `cloudflare.config.ts` as the `DB` id.
-4. `pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>`. Do this before deploying: without a manifest every ingest request is answered with 503.
-5. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `<your-domain>/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `cloudflare.config.ts` as `POLICY_AUD`. A different token name goes in `ACCESS_TOKEN_NAME`.
-6. `pnpm db:migrate <TELEMETRY_D1_ID>`, then `pnpm worker:deploy`
+2. `pnpm exec cf kv namespaces create --title product-manifest --mode development`, then put the returned id in `.env` as `PRODUCT_MANIFEST_KV_ID`.
+3. `pnpm exec cf d1 create --name telemetry --mode development`, then put the returned id in `.env` as `D1_DATABASE_ID`.
+4. In Zero Trust, create a service token named `mcp-agent` (1 year), and a self-hosted application on `<your-domain>/mcp` with a Service Auth policy for that token. Put the application's AUD tag in `.env` as `ACCESS_POLICY_AUD`, and your domain as `WORKER_DOMAIN`. A different token name goes in `ACCESS_TOKEN_NAME` in `cloudflare.config.ts`.
+5. `pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>`. Do this before deploying: without a manifest every ingest request is answered with 503.
+6. `pnpm db:migrate <D1_DATABASE_ID>`, then `pnpm worker:deploy`
 
 ### Roll back
 

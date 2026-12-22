@@ -14,7 +14,7 @@
   },
   "keywords": ["cloudflare", "workers", "telemetry", "analytics-engine"],
   "scripts": {
-    "dev": "cf dev",
+    "dev": "cf dev --mode development",
     "worker:login": "cf auth login",
     "build": "cf build",
     "worker:deploy": "cf deploy --no-provision",
