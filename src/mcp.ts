@@ -30,7 +30,7 @@ async function result(work: () => Promise<object>) {
 }
 
 function createServer(env: Env) {
-  const server = new McpServer({ name: "telemetry", version: "0.2.0" });
+  const server = new McpServer({ name: "mew_telemetry", version: "0.2.0" });
   const readOnly = { readOnlyHint: true };
 
   server.registerTool("describe", {
