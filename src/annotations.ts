@@ -7,7 +7,7 @@ export type IssueStatus = Status | "regressed";
 export type Target = { product: string; name: string; feature?: string; error_code?: string };
 
 export type AnnotateInput = {
-  target: Target;
+  targets: Target[];
   status?: Status;
   fixed_in?: string;
   commit?: string;
@@ -57,7 +57,7 @@ export function issueStatus(state: IssueState | undefined, failingVersions: stri
 }
 
 export async function annotate(env: Env, input: AnnotateInput, now = new Date()) {
-  const { target, status, fixed_in, commit, tags, note } = input;
+  const { targets, status, fixed_in, commit, tags, note } = input;
   if (status === undefined && !tags?.length && !note) throw new ToolError("provide status, tags or note");
   if (status === "fixed" || status === "passed") {
     if (!fixed_in || !SEMVER.test(fixed_in)) throw new ToolError(`fixed_in (a semantic version) is required for status ${status}`);
@@ -67,17 +67,20 @@ export async function annotate(env: Env, input: AnnotateInput, now = new Date())
   if (status === "passed" && !note) throw new ToolError("status passed requires a note stating how it was verified");
   if (status === "ignored" && !note) throw new ToolError("status ignored requires a note");
   if (commit !== undefined && !COMMIT.test(commit)) throw new ToolError("commit must be a hex commit id");
-  if ([target.name, target.feature, target.error_code, note, ...tags ?? []].some(text => text !== undefined && UUID_LIKE.test(text))) {
+  if ([...targets.flatMap(target => [target.name, target.feature, target.error_code]), note, ...tags ?? []].some(text => text !== undefined && UUID_LIKE.test(text))) {
     throw new ToolError("annotations must not contain UUID-like identifiers");
   }
 
+  // One statement: all issues are annotated or none, within one D1 query.
   const result = await env.DB.prepare(
-    "INSERT INTO annotations (product, name, feature, error_code, status, fixed_in, commit_sha, tags, note, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    `INSERT INTO annotations (product, name, feature, error_code, status, fixed_in, commit_sha, tags, note, actor, created_at)
+     SELECT value ->> 'product', value ->> 'name', coalesce(value ->> 'feature', ''), coalesce(value ->> 'error_code', ''), ?, ?, ?, ?, ?, ?, ?
+     FROM json_each(?)`
   ).bind(
-    target.product, target.name, target.feature ?? "", target.error_code ?? "", status ?? null, fixed_in ?? null, commit ?? null,
-    tags?.length ? JSON.stringify(tags) : null, note ?? null, env.ACCESS_TOKEN_NAME, now.toISOString()
+    status ?? null, fixed_in ?? null, commit ?? null, tags?.length ? JSON.stringify(tags) : null, note ?? null,
+    env.ACCESS_TOKEN_NAME, now.toISOString(), JSON.stringify(targets)
   ).run();
-  return { id: result.meta.last_row_id };
+  return { annotated: result.meta.changes };
 }
 
 /** Latest status-bearing annotation per issue, keyed by signature(). */

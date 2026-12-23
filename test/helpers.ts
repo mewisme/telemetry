@@ -14,7 +14,7 @@ function database() {
   sqlite.exec(readFileSync(new URL("../migrations/0001_annotations.sql", import.meta.url), "utf8"));
   const statement = (sql: string, values: (string | number | null)[]) => ({
     bind: (...next: (string | number | null)[]) => statement(sql, next),
-    run: async () => ({ meta: { last_row_id: Number(sqlite.prepare(sql).run(...values).lastInsertRowid) } }),
+    run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
     all: async () => ({ results: sqlite.prepare(sql).all(...values) })
   });
   return { prepare: (sql: string) => statement(sql, []) };
@@ -23,9 +23,13 @@ function database() {
 export function fakeEnv(options: { manifest?: () => string | null; analytics?: (sql: Sql) => Record<string, unknown>[]; rateLimit?: (key: string) => boolean } = {}) {
   const points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
   const queries: Sql[] = [];
+  let stored: string | undefined;
   const env = {
     TELEMETRY: { writeDataPoint: (point: (typeof points)[number]) => points.push(point) },
-    PRODUCTS: { get: async () => (options.manifest ?? (() => manifestText))() },
+    PRODUCTS: {
+      get: async () => stored ?? (options.manifest ?? (() => manifestText))(),
+      put: async (_key: string, value: string) => { stored = value; }
+    },
     ANALYTICS_SQL: {
       query: async (sql: Sql) => {
         queries.push(sql);
@@ -38,7 +42,7 @@ export function fakeEnv(options: { manifest?: () => string | null; analytics?: (
     POLICY_AUD: AUD,
     ACCESS_TOKEN_NAME: "mcp-agent"
   } as unknown as Env;
-  return { env, points, queries };
+  return { env, points, queries, stored: () => stored };
 }
 
 export function request(env: Env, path: string, init?: RequestInit, access?: { aud: string }) {

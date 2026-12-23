@@ -1,6 +1,6 @@
 import { issueStates, issueStatus, signature, STATUSES, type IssueStatus } from "./annotations.ts";
 import { REJECTED_EVENT } from "./ingest.ts";
-import { loadManifest, telemetryEnabled } from "./manifest.ts";
+import { loadManifest, productFlags } from "./manifest.ts";
 import { capRows, decodeCursor, encodeCursor, sanitize, ToolError } from "./output.ts";
 
 const DATASET = "events.analyticsEngine.telemetry_events";
@@ -240,7 +240,7 @@ export async function describe(env: Env, input: { product?: string }, now = Date
   const { where, params } = whereClause(range, input.product, []);
   const seen = await run(env, `SELECT blob1 AS g0, blob2 AS g1, COUNT() AS count, APPROX_MIN(timestamp) AS first_seen, APPROX_MAX(timestamp) AS last_seen FROM ${DATASET} WHERE ${where} GROUP BY g0, g1 ORDER BY count DESC LIMIT 500`, params);
   return {
-    products: manifest ? Object.keys(manifest.products).filter(product => telemetryEnabled(manifest, product)) : null,
+    products: manifest ? sanitize(productFlags(manifest)) : null,
     fields: FIELD_NAMES,
     operators: OPERATORS,
     metrics: METRIC_NAMES,

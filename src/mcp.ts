@@ -3,8 +3,8 @@ import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
 import { describe, events, FIELD_NAMES, ISSUE_STATUSES, METRIC_NAMES, OPERATORS, query } from "./analytics.ts";
 import { annotate, listAnnotations, STATUSES } from "./annotations.ts";
-import { PRODUCT_PATTERN } from "./manifest.ts";
-import { ToolError, UNTRUSTED_NOTICE } from "./output.ts";
+import { enableServices, PRODUCT_PATTERN, productFlags, SERVICES } from "./manifest.ts";
+import { sanitize, ToolError, UNTRUSTED_NOTICE } from "./output.ts";
 
 const product = z.string().regex(PRODUCT_PATTERN);
 const limit = z.number().int().min(1).max(200).optional();
@@ -25,7 +25,7 @@ async function result(work: () => Promise<object>) {
   } catch (error) {
     // Observability is off, so the caller is the only place a failure can surface.
     const message = error instanceof Error ? error.message : String(error);
-    return { content: [{ type: "text" as const, text: error instanceof ToolError ? message : `query failed: ${message}` }], isError: true };
+    return { content: [{ type: "text" as const, text: error instanceof ToolError ? message : `request failed: ${message}` }], isError: true };
   }
 }
 
@@ -65,9 +65,9 @@ function createServer(env: Env) {
   }, input => result(() => events(env, input)));
 
   server.registerTool("annotate", {
-    description: "Append a status, tags or note to an issue. fixed_in is required for fixed and passed; a note is required for passed (how it was verified) and ignored. Set status new to reopen.",
+    description: "Append the same status, tags or note to one or more issues. fixed_in is required for fixed and passed; a note is required for passed (how it was verified) and ignored. Set status new to reopen.",
     inputSchema: z.strictObject({
-      target,
+      targets: z.array(target).min(1).max(50),
       status: z.enum(STATUSES).optional(),
       fixed_in: z.string().max(64).optional(),
       commit: z.string().max(40).optional(),
@@ -82,6 +82,22 @@ function createServer(env: Env) {
     inputSchema: z.strictObject({ product: product.optional(), target: target.optional(), status: z.enum(STATUSES).optional(), since: time.optional(), limit, cursor }),
     annotations: readOnly
   }, input => result(() => listAnnotations(env, input)));
+
+  server.registerTool("add_product", {
+    description: "Allow a product to send data: enables the given services in the shared manifest. It cannot disable or remove anything. Only call it when the user asks for a new product.",
+    inputSchema: z.strictObject({ product, services: z.array(z.enum(SERVICES)).min(1).max(SERVICES.length) }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }
+  }, input => result(async () => {
+    const { added, manifest } = await enableServices(env.PRODUCTS, input.product, input.services);
+    const paths = { telemetry: "events", diagnostics: "reports" };
+    return {
+      added,
+      products: sanitize(productFlags(manifest)),
+      // Each path is served by that service's own domain.
+      endpoints: Object.fromEntries(input.services.map(service => [service, `POST /v1/products/${input.product}/${paths[service]}`])),
+      propagation: "Both services apply a change within about two minutes."
+    };
+  }));
 
   return server;
 }

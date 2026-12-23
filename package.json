@@ -19,7 +19,7 @@
     "build": "cf build",
     "worker:deploy": "cf deploy --no-provision",
     "db:migrate": "cf d1 migrations apply --dir migrations",
-    "manifest:push": "node --test test/manifest.test.ts && cf kv keys put products --file products.json",
+    "manifest:push": "node --test test/manifest.test.ts && node scripts/push-manifest.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\""
   },

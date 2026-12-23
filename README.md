@@ -64,13 +64,20 @@ Rejected batches of enabled products are counted as `ingest.rejected` events wit
 
 ## Product manifest
 
-[`products.json`](products.json) is the product allowlist shared with the diagnostics service. It is stored under the key `products` in the `product-manifest` KV namespace. Edit the file, then:
+The product allowlist shared with the diagnostics service is stored under the key `products` in the `product-manifest` KV namespace. That stored copy is the source of truth; [`products.json`](products.json) only seeds it:
 
 ```bash
 pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>
 ```
 
-`<PRODUCT_MANIFEST_KV_ID>` is the value in your `.env`. The push runs the validation test first. Workers pick the change up within about two minutes and keep the last valid copy if a later read fails. The allowlist is not authentication.
+`<PRODUCT_MANIFEST_KV_ID>` is the value in your `.env`. The push runs the validation test first and refuses to replace a stored manifest. Add products with the `add_product` MCP tool. To disable or remove one, read the stored manifest, save your edit as `products.json` and push with `--force`:
+
+```bash
+pnpm exec cf kv keys get products --namespace-id <PRODUCT_MANIFEST_KV_ID> --mode development
+pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID> --force
+```
+
+Workers pick a change up within about two minutes and keep the last valid copy if a later read fails. The allowlist is not authentication.
 
 ## MCP
 
@@ -78,11 +85,12 @@ pnpm manifest:push --namespace-id <PRODUCT_MANIFEST_KV_ID>
 
 | Tool | Purpose |
 | --- | --- |
-| `describe` | Products, fields, operators, metrics, limits, event names seen |
+| `describe` | Products and their enabled services, fields, operators, metrics, limits, event names seen |
 | `query` | Filtered aggregates; `include_status`/`status` returns failing issues with their status |
 | `events` | Raw events of one product |
-| `annotate` | Append status, tags or a note to an issue (the only write) |
+| `annotate` | Append status, tags or a note to up to 50 issues |
 | `annotations` | Annotation history |
+| `add_product` | Enable telemetry and/or diagnostics for a product; never disables or removes, and leaves hand-disabled services off |
 
 An issue is `(product, name, feature, error_code)`. Statuses are `new`, `needs_info`, `fixed`, `passed` and `ignored`; `regressed` is computed when a fixed or passed issue fails again at or after its `fixed_in` version. Queries reach back at most 90 days and return sampled estimates.
 
